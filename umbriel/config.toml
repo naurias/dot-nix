@@ -36,6 +36,7 @@ nvidia_sync_workaround = true
 mode = "1920x1080@60"
 position = [0, 0]
 scale = 1
+workspaces = 9
 
 # ==============================================================================
 # Appearance
