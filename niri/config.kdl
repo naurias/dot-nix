@@ -148,3 +148,7 @@ binds {
 }
 spawn-at-startup "xwayland-satellite"
 spawn-at-startup "noctalia"
+
+// Generated per-theme colors (border, insert-hint, tab-indicator, overview).
+// Keep this LAST so it overrides the fallback colors in layout above.
+include optional=true "theme.kdl"
