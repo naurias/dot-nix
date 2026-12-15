@@ -1,9 +1,16 @@
 #!/bin/sh
-# Screenshot helper shared by Hyprland and Umbriel.
+# Screenshot helper shared by Hyprland, Umbriel and Niri.
 #
 #   screenshot full     whole output layout
 #   screenshot area     interactive slurp selection
 #   screenshot window   focused window
+#
+# full and area use grim/slurp on every compositor. window is compositor
+# specific, picked from the session environment:
+#   Umbriel   umbriel focused-window geometry, captured with grim
+#   Niri      niri's own screenshot-window action (renders the window itself,
+#             so scrolled-off or overlapped windows still capture correctly)
+#   Hyprland  hyprctl activewindow geometry, captured with grim
 #
 # Files are saved next to the Niri convention:
 #   ~/Pictures/Screenshots/Screenshot from <date>.png
@@ -27,11 +34,30 @@ case "$mode" in
   window)
     if [ -n "${UMBRIEL_SOCKET:-}" ]; then
       region="$(umbriel focused-window --json | jq -r '"\(.x),\(.y) \(.w)x\(.h)"')"
+      [ -n "$region" ] || exit 1
+      grim -g "$region" "$file"
+    elif [ -n "${NIRI_SOCKET:-}" ]; then
+      # Window positions in niri are workspace-view relative (scrolling
+      # layout), so cropping a grim capture is unreliable. Let niri render the
+      # window and write it to our path (must be absolute). It also copies the
+      # image to the clipboard. -p false leaves the pointer out, like grim.
+      niri msg action screenshot-window --path "$file" -p false
+      # The file is written asynchronously; wait briefly so the path we print
+      # exists. No file means there was no focused window or the write failed.
+      i=0
+      while [ ! -s "$file" ] && [ "$i" -lt 20 ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+      if [ ! -s "$file" ]; then
+        echo "screenshot: niri did not write $file (no focused window?)" >&2
+        exit 1
+      fi
     else
       region="$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')"
+      [ -n "$region" ] || exit 1
+      grim -g "$region" "$file"
     fi
-    [ -n "$region" ] || exit 1
-    grim -g "$region" "$file"
     ;;
   *)
     echo "usage: screenshot {full|area|window}" >&2
